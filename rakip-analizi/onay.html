@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapor talebini onayla</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner" id="demoBanner" hidden>Demo modu: onay webhook adresi henüz eklenmedi, hiçbir yere veri gönderilmiyor.</div>
+<header><div class="wrap"><a class="logo" href="./">rakip<span>.</span>analizi</a><a href="../">Şerife Tuz</a></div></header>
+
+<div class="wrap narrow">
+  <section class="card" aria-live="polite">
+    <div class="state" id="ready" hidden>
+      <div class="kicker" style="justify-content:center">SON ADIM</div>
+      <h2>Rapor talebini onayla</h2>
+      <p>Onayladığında rakip hesapların incelenmeye başlar ve rapor birkaç dakika içinde e-postana gelir.</p>
+      <button class="submit" id="confirm" type="button" style="margin-top:22px">Onayla ve raporu hazırla</button>
+      <div class="err" id="confirmErr"></div>
+    </div>
+
+    <div class="state" id="result" hidden>
+      <div class="ok" id="resultIcon">✓</div>
+      <h2 id="resultTitle"></h2>
+      <p id="resultText"></p>
+      <p id="resultExtra"></p>
+      <div class="demo" id="demoBox" hidden><b>DEMO: Make'e gidecek veri</b><pre id="demoPayload"></pre></div>
+    </div>
+  </section>
+</div>
+
+<script>
+// Make'teki "B. Rapor onayı" senaryosunun webhook adresini buraya yapıştır. Boş kalırsa sayfa demo modunda çalışır.
+const CONFIRM_WEBHOOK_URL = "";
+
+const $ = id => document.getElementById(id);
+const demo = !CONFIRM_WEBHOOK_URL;
+if (demo) $("demoBanner").hidden = false;
+
+const token = new URLSearchParams(location.search).get("t") || "";
+const tokenOk = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token);
+
+const STATES = {
+  ok:      ["ok",   "✓", "Onaylandı, rapor hazırlanıyor", "Rapor birkaç dakika içinde e-postana gelecek. Bu sayfayı kapatabilirsin.", "Gelen kutunda göremezsen spam klasörüne de bak."],
+  sent:    ["ok",   "✓", "Onayın alındı", "Bağlantı geçerliyse rapor birkaç dakika içinde e-postana gelecek. Bu sayfayı kapatabilirsin.", "10 dakika içinde gelmezse bağlantının süresi dolmuş olabilir, yeni bir rapor iste."],
+  used:    ["warn", "!", "Bu talep zaten onaylanmış", "Rapor hazırlanıyor ya da e-postana gönderildi. Aynı bağlantı ikinci kez kullanılamaz.", ""],
+  quota:   ["warn", "!", "Bugünlük kapasite doldu", "Bugün hazırlayabileceğimiz rapor sayısına ulaştık. Bağlantın 24 saat geçerli, yarın aynı bağlantıyla tekrar onaylayabilirsin.", ""],
+  invalid: ["bad",  "×", "Bağlantı geçersiz ya da süresi dolmuş", "Onay bağlantıları 24 saat geçerli ve yalnızca bir kez kullanılabilir.", ""],
+  error:   ["bad",  "×", "Bağlantı kurulamadı", "İnternet bağlantını kontrol edip sayfayı yenile.", ""],
+};
+
+function show(key) {
+  const [cls, icon, title, text, extra] = STATES[key];
+  $("ready").hidden = true; $("result").hidden = false;
+  $("resultIcon").className = "ok" + (cls === "ok" ? "" : " " + cls);
+  $("resultIcon").textContent = icon;
+  $("resultTitle").textContent = title;
+  $("resultText").textContent = text;
+  $("resultExtra").textContent = extra;
+  if (key === "invalid") $("resultExtra").innerHTML = '<a href="./">Yeni rapor iste</a>';
+}
+
+if (!tokenOk) {
+  show("invalid");
+} else {
+  $("ready").hidden = false;
+  $("confirm").addEventListener("click", async () => {
+    const btn = $("confirm");
+    btn.disabled = true; btn.textContent = "Onaylanıyor…";
+    const body = new URLSearchParams({ token, confirmedAt: new Date().toISOString() });
+    if (demo) {
+      show("ok");
+      $("demoBox").hidden = false; $("demoPayload").textContent = JSON.stringify(Object.fromEntries(body), null, 2);
+      return;
+    }
+    let res;
+    try {
+      res = await fetch(CONFIRM_WEBHOOK_URL, { method: "POST", body });
+    } catch (e) {
+      // Çevrimiçiyken buraya düşmek genellikle Make yanıtında CORS başlığı olmadığı anlamına gelir:
+      // istek Make'e ulaşmıştır, yalnızca yanıt okunamaz. Tekrar göndermiyoruz, bağlantı tek kullanımlık.
+      if (navigator.onLine) { show("sent"); return; }
+      show("error"); btn.disabled = false; btn.textContent = "Onayla ve raporu hazırla";
+      return;
+    }
+    let status = "sent";
+    try { const j = await res.json(); if (STATES[j.status]) status = j.status; } catch {}
+    show(status);
+  });
+}
+</script>
+</body>
+</html>

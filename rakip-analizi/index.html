@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rakip İçerik Raporu</title>
+<meta name="description" content="Rakiplerinizin Instagram'da en iyi performans gösteren içeriklerini ve işbirliklerini e-postanıza PDF rapor olarak gönderiyoruz.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="banner" id="demoBanner" hidden>Demo modu: Make webhook adresi henüz eklenmedi, form hiçbir yere veri göndermiyor.</div>
+<header><div class="wrap"><span class="logo">rakip<span>.</span>analizi</span><a href="../">Şerife Tuz</a></div></header>
+
+<div class="wrap">
+<main>
+  <section>
+    <div class="kicker">INSTAGRAM RAKİP RAPORU</div>
+    <h1>Rakiplerinde <span>ne tutuyor</span>, kimlerle çalışıyorlar?</h1>
+    <p class="lead">En fazla 5 rakip hesabı yaz. Son 30 gönderilerini inceleyip kendi ortalamalarının üzerinde performans gösteren içerikleri ve işbirliklerini PDF rapor olarak e-postana gönderelim.</p>
+    <ol class="steps">
+      <li><span class="n">01</span><div><b>E-postanı doğruluyoruz</b><p>Adresine bir onay bağlantısı gönderiyoruz. Rapor, onayladıktan sonra hazırlanır.</p></div></li>
+      <li><span class="n">02</span><div><b>Veriyi çekiyoruz</b><p>Her rakibin takipçi sayısı ve son 30 gönderisinin beğeni, yorum, izlenme ve etiket bilgileri.</p></div></li>
+      <li><span class="n">03</span><div><b>Tutan içerikleri ayıklıyoruz</b><p>Etkileşim ve izlenme oranı hesabın kendi ortalamasının en az 1,5 katı olan gönderiler.</p></div></li>
+      <li><span class="n">04</span><div><b>Neden tuttuğunu yazıyoruz</b><p>Her tutan içerik ve işbirliği için kısa bir yorum, ardından genel bir özet ve uygulanabilir fikirler.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <form id="form" novalidate>
+      <div class="field">
+        <label for="email">E-POSTA</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="ornek@firma.com" required>
+        <div class="err" id="emailErr"></div>
+      </div>
+
+      <div class="field">
+        <label for="handle">RAKİP HESAPLARI <span class="count" id="count">0 / 5</span></label>
+        <input id="handle" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@kullaniciadi yaz, Enter'a bas">
+        <div class="hint">Kullanıcı adı ya da profil linki yapıştırabilirsin. Birden fazlasını virgülle ayırarak da ekleyebilirsin.</div>
+        <div class="err" id="handleErr"></div>
+        <div class="chips" id="chips"></div>
+      </div>
+
+      <div class="hp" aria-hidden="true"><label for="website">Web sitesi</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+
+      <label class="consent"><input id="consent" type="checkbox"> <span>E-posta adresimin rapor talebimi doğrulamak ve raporu göndermek için işlenmesini kabul ediyorum. <a href="gizlilik.html" target="_blank" rel="noopener">Aydınlatma metni</a></span></label>
+      <label class="consent"><input id="marketing" type="checkbox"> <span>İsteğe bağlı: Matchfluence'tan influencer pazarlaması üzerine haber, içerik ve fırsat e-postaları almak istiyorum. İstediğim zaman her e-postadaki bağlantıyla ayrılabilirim.</span></label>
+
+      <button class="submit" id="submit" type="submit" disabled>Raporu oluştur</button>
+      <div class="err" id="submitErr"></div>
+    </form>
+
+    <div class="done" id="done" hidden>
+      <div class="ok">✓</div>
+      <h2>E-postanı onayla</h2>
+      <p id="doneText"></p>
+      <p>Bağlantı 24 saat geçerli. Gelen kutunda göremezsen spam klasörüne de bak.</p>
+      <div class="demo" id="demoBox" hidden><b>DEMO: Make'e gidecek veri</b><pre id="demoPayload"></pre></div>
+      <button class="again" id="again" type="button">Yeni rapor iste</button>
+    </div>
+  </section>
+</main>
+</div>
+<footer><div class="wrap"><a href="gizlilik.html">Aydınlatma metni</a> · Veriler yalnızca herkese açık Instagram hesaplarından alınır. Gizli hesaplar raporda yer almaz.</div></footer>
+
+<script>
+// Make'teki "A. Rapor isteği" senaryosunun webhook adresini buraya yapıştır. Boş kalırsa sayfa demo modunda çalışır.
+const WEBHOOK_URL = "";
+const MAX_HANDLES = 5;
+// Onay metinlerini değiştirirsen bu sürümü de değiştir: Make, her onayı hangi metinle verildiğiyle birlikte kaydeder.
+const CONSENT_VERSION = "2026-12-07";
+const COOLDOWN_MS = 2 * 60 * 1000;
+
+const $ = id => document.getElementById(id);
+const form = $("form"), email = $("email"), handle = $("handle"), chips = $("chips"), consent = $("consent"), submit = $("submit");
+const demo = !WEBHOOK_URL;
+if (demo) $("demoBanner").hidden = false;
+
+let handles = [];
+
+function normalize(raw) {
+  let s = raw.trim();
+  const m = s.match(/instagram\.com\/([^/?#\s]+)/i);
+  if (m) s = m[1];
+  return s.replace(/^@+/, "").replace(/\/+$/, "").toLowerCase();
+}
+const isValidHandle = h => /^(?!.*\.\.)(?!\.)(?!.*\.$)[a-z0-9._]{1,30}$/.test(h);
+const isValidEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim());
+
+function addFromInput() {
+  const parts = handle.value.split(/[,\s]+/).map(normalize).filter(Boolean);
+  if (!parts.length) return;
+  const errs = [];
+  for (const h of parts) {
+    if (!isValidHandle(h)) { errs.push(`"${h}" geçerli bir kullanıcı adı değil`); continue; }
+    if (handles.includes(h)) continue;
+    if (handles.length >= MAX_HANDLES) { errs.push(`En fazla ${MAX_HANDLES} rakip ekleyebilirsin`); break; }
+    handles.push(h);
+  }
+  handle.value = "";
+  $("handleErr").textContent = errs.join(". ");
+  render();
+}
+
+function render() {
+  chips.innerHTML = "";
+  handles.forEach((h, i) => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.textContent = "@" + h;
+    const x = document.createElement("button");
+    x.type = "button"; x.setAttribute("aria-label", `@${h} hesabını kaldır`); x.textContent = "×";
+    x.onclick = () => { handles.splice(i, 1); $("handleErr").textContent = ""; render(); };
+    c.appendChild(x);
+    chips.appendChild(c);
+  });
+  $("count").textContent = `${handles.length} / ${MAX_HANDLES}`;
+  handle.disabled = handles.length >= MAX_HANDLES;
+  handle.placeholder = handle.disabled ? "Rakip sınırına ulaştın" : "@kullaniciadi yaz, Enter'a bas";
+  updateSubmit();
+}
+
+function updateSubmit() {
+  submit.disabled = !(isValidEmail(email.value) && handles.length > 0 && consent.checked);
+}
+
+handle.addEventListener("keydown", e => {
+  if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addFromInput(); }
+  if (e.key === "Backspace" && !handle.value && handles.length) { handles.pop(); render(); }
+});
+handle.addEventListener("blur", addFromInput);
+handle.addEventListener("paste", () => setTimeout(() => { if (/[,\s]/.test(handle.value.trim())) addFromInput(); }, 0));
+email.addEventListener("input", () => { email.removeAttribute("aria-invalid"); $("emailErr").textContent = ""; updateSubmit(); });
+email.addEventListener("blur", () => {
+  if (email.value && !isValidEmail(email.value)) { email.setAttribute("aria-invalid", "true"); $("emailErr").textContent = "Geçerli bir e-posta adresi yaz."; }
+});
+consent.addEventListener("change", updateSubmit);
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  addFromInput();
+  if (submit.disabled) return;
+  const last = Number(localStorage.getItem("rakipRaporuSon") || 0);
+  if (Date.now() - last < COOLDOWN_MS) {
+    $("submitErr").textContent = "Az önce bir rapor istedin. Yeni bir rapor için 2 dakika bekle.";
+    return;
+  }
+  $("submitErr").textContent = "";
+  const payload = {
+    email: email.value.trim(),
+    competitors: handles.join(","),
+    marketingConsent: $("marketing").checked ? "evet" : "hayir",
+    consentVersion: CONSENT_VERSION,
+    website: $("website").value,
+    requestedAt: new Date().toISOString(),
+  };
+  submit.disabled = true; submit.textContent = "Gönderiliyor…";
+  try {
+    if (!demo) {
+      // Form kodlu gövde, tarayıcının ön kontrol (CORS preflight) isteğine takılmaz. Make bu alanları doğrudan tanır.
+      await fetch(WEBHOOK_URL, { method: "POST", mode: "no-cors", body: new URLSearchParams(payload) });
+    }
+    localStorage.setItem("rakipRaporuSon", String(Date.now()));
+    showDone(payload);
+  } catch (err) {
+    $("submitErr").textContent = "İstek gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.";
+    submit.textContent = "Raporu oluştur"; updateSubmit();
+  }
+});
+
+function showDone(payload) {
+  form.hidden = true; $("done").hidden = false;
+  const n = handles.length;
+  $("doneText").textContent = `${payload.email} adresine bir onay bağlantısı gönderdik. Bağlantıya tıklayıp onayladığında ${n} rakip hesabı için rapor hazırlanmaya başlar ve yaklaşık ${n <= 3 ? "3" : "5"} dakika içinde gelir.`;
+  if (demo) { $("demoBox").hidden = false; $("demoPayload").textContent = JSON.stringify(payload, null, 2); }
+}
+
+$("again").onclick = () => {
+  handles = []; render(); form.reset(); updateSubmit();
+  submit.textContent = "Raporu oluştur";
+  $("done").hidden = true; $("demoBox").hidden = true; form.hidden = false; email.focus();
+};
+render();
+</script>
+</body>
+</html>
