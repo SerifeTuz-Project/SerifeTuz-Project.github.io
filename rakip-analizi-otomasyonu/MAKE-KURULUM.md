@@ -60,25 +60,28 @@ Test çalıştırması 25 saniye sürdü. Make'te senkron çalıştırma rahatç
 
 ### 0. Form
 
-Tally ya da Typeform en kolayı, çünkü ikisi de webhook'a doğrudan gönderim yapabiliyor. Form alanları:
+Form sayfası hazır: depodaki `rakip-analizi/index.html`. Sayfa e-postayı ve rakipleri kontrol ediyor: kullanıcı adı ya da profil linki kabul ediyor, en fazla 5 rakip alıyor, geçersiz adları reddediyor ve aynı tarayıcıdan 2 dakikada bir istek gönderilmesine izin veriyor. Bağlamak için Make'te aldığın webhook adresini dosyadaki `WEBHOOK_URL` satırına yapıştırman yeterli. Adres boşken sayfa demo modunda çalışır ve hiçbir yere bir şey göndermez.
 
-- E-posta
-- Rakip hesapları (kullanıcı adları, virgülle ayrılmış, en fazla 5)
+Sayfanın webhook'a gönderdiği alanlar (form kodlu, `application/x-www-form-urlencoded`):
 
-Webhook'a gelmesi beklenen yapı (form aracının kendi yapısı farklıysa 1. kutucukta eşlersin):
+| Alan | Örnek | Not |
+|---|---|---|
+| `email` | `ornek@firma.com` | |
+| `competitors` | `glossier,rarebeauty,fentybeauty` | Temizlenmiş, küçük harf, `@` yok, virgülle ayrılmış |
+| `website` | boş | Bot tuzağı. Gerçek kullanıcıda hep boştur |
+| `requestedAt` | `2026-12-07T20:04:00.766Z` | İsteğin zamanı |
 
-```json
-{ "email": "ornek@firma.com", "competitors": "glossier, rarebeauty, fentybeauty" }
-```
+Tally ya da Typeform kullanmak istersen ikisi de webhook'a doğrudan gönderim yapabiliyor. O durumda alanları 1. kutucukta bu adlara eşlersin.
 
 ### 1. Webhooks › Custom webhook
 
-- Yeni webhook oluştur, adresini forma yapıştır.
-- "Redetermine data structure"a bas, formu bir kez test olarak doldur.
-- Hemen arkasına bir **Tools › Set variable** ekle ve rakip listesini temizle:
+- Yeni webhook oluştur, adresini `rakip-analizi/index.html` içindeki `WEBHOOK_URL`'ye yapıştır.
+- "Redetermine data structure"a bas, formu bir kez gerçek bir e-posta ve tek rakiple doldur.
+- Webhook ile sonraki modül arasındaki bağlantıya bir **filtre** koy: `website` boş olsun **ve** `email` `@` içersin. Botlardan gelen istekler burada durur ve Apify kredisi harcamaz.
+- Arkasına bir **Tools › Set variable** ekle:
   - Ad: `rakipler`
-  - Değer: `{{split(replace(replace(lower(1.competitors); "@"; ""); " "; ""); ",")}}`
-  - Bu adım `@Glossier, rarebeauty` gibi girdileri `["glossier","rarebeauty"]` haline getirir.
+  - Değer: `{{slice(split(replace(replace(lower(1.competitors); "@"; ""); " "; ""); ","); 0; 5)}}`
+  - Sayfa listeyi zaten temizliyor. Bu adım, webhook adresini bulup doğrudan istek atan birine karşı ikinci bir önlem: en fazla 5 rakip geçer.
 
 ### 2. Flow Control › Iterator
 
@@ -208,7 +211,8 @@ Arkasına **Google Drive › Download a File** ekle:
 
 - **3a/3c'ye "Break" hata yöneticisi ekle** (3 deneme, 1 dakika arayla). Instagram ara sıra boş sonuç döndürüyor.
 - **Gizli ya da yanlış hesap:** 3b'den `followersCount` gelmezse kod `error` döndürür. 6. kutucuktaki yapay zekâ bu rakibi "veri alınamadı" diye yazar.
-- **5'ten fazla rakip:** Set variable adımında `slice(...; 1; 5)` ile ilk 5'i al. Bu aynı zamanda maliyeti sınırlar.
+- **5'ten fazla rakip:** 1. kutucuktaki `slice(...; 0; 5)` ilk 5'i alır. Bu aynı zamanda maliyeti sınırlar.
+- **Kötüye kullanım:** Webhook adresi sayfanın kaynağında görünür, yani bulan herkes istek atabilir. Bot tuzağı filtresi ve 5 rakip sınırı ilk önlem. Ek olarak Apify Console › Billing'de aylık harcama sınırı koy (örneğin $10). Sınır dolarsa Apify yeni çalıştırmayı reddeder, fatura büyümez.
 - **Make senaryo süresi:** 5 rakip × ~30 sn Apify + yapay zekâ ≈ 3-4 dakika. Ücretli planların 40 dakikalık sınırının çok altında, ama ücretsiz plandaki 5 dakikalık sınıra yakın. Ücretsiz planda kalacaksan önce 3 rakiple dene ya da `resultsLimit` değerini 20'ye indir.
 
 ## İşlem (operation) tahmini, 5 rakipli bir rapor
