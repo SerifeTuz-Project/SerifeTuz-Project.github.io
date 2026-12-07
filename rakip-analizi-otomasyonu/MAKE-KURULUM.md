@@ -97,7 +97,7 @@ Bir de Google Sheets'te **"Matchfluence aboneleri"** adında bir tablo aç. Süt
 **A1. Webhooks › Custom webhook**
 
 - Adresini `rakip-analizi/index.html` içindeki `WEBHOOK_URL` satırına yapıştır.
-- Webhook ayarlarında **Sequential processing**'i aç.
+- Senaryo ayarlarında (alt çubuktaki dişli simgesi, "Scenario settings") **Sequential processing**'i aç.
 - "Redetermine data structure"a bas, formu bir kez gerçek bir e-postayla doldur.
 
 Sayfanın gönderdiği alanlar (form kodlu):
@@ -139,7 +139,7 @@ Sayfanın gönderdiği alanlar (form kodlu):
 - `status`: `pending`
 - `createdAt`: `{{now}}`
 
-**A6. Gmail › Send an email**
+**A6. Gmail › Send an email** (Make'in güncel "Gmail" uygulamasını seç, "Gmail (Legacy)" kişisel @gmail.com hesabı için Google Cloud kurulumu ister)
 
 - To: `{{lower(trim(1.email))}}`
 - Subject: `Rakip içerik raporu talebini onayla`
@@ -159,7 +159,7 @@ Sayfanın gönderdiği alanlar (form kodlu):
 **B1. Webhooks › Custom webhook**
 
 - Adresini `rakip-analizi/onay.html` içindeki `CONFIRM_WEBHOOK_URL` satırına yapıştır.
-- **Sequential processing**'i aç. Böylece aynı bağlantıya iki kez hızlıca basılsa bile rapor bir kez hazırlanır.
+- Senaryo ayarlarında **Sequential processing**'i aç. Böylece aynı bağlantıya iki kez hızlıca basılsa bile rapor bir kez hazırlanır.
 - Gelen alanlar: `token`, `confirmedAt`.
 
 **B2. Data store › Get a record** (`rapor_istekleri`), Key: `{{1.token}}`
